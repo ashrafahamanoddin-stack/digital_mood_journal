@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Admin Dashboard</title>
+    <style>
+        body { font-family: Arial; padding: 20px; }
+        h2 { margin-bottom: 5px; }
+        .box { padding: 15px; border: 1px solid #ccc; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+
+<h2>Admin Dashboard</h2>
+<p>Administrator Access</p>
+
+<div class="box">
+    <h3>Registered Users</h3>
+    <div id="users">Loading...</div>
+</div>
+
+<div class="box">
+    <h3>All Journal Entries</h3>
+    <div id="entries">Loading...</div>
+</div>
+
+<script>
+async function loadData() {
+    const usersRes = await fetch("/admin/get-users");
+    const users = await usersRes.json();
+
+    let uHTML = "";
+    users.forEach(u => {
+        uHTML += `<p>${u.full_name} - ${u.email} (${u.role})</p>`;
+    });
+    document.getElementById("users").innerHTML = uHTML;
+
+
+    const entriesRes = await fetch("/admin/get-entries");
+    const entries = await entriesRes.json();
+
+    let eHTML = "";
+    entries.forEach(e => {
+        eHTML += `<p><strong>${e.title}</strong> - ${e.content} (${e.mood}) by ${e.email}</p>`;
+    });
+    document.getElementById("entries").innerHTML = eHTML;
+}
+
+loadData();
+</script>
+
+</body>
+</html>

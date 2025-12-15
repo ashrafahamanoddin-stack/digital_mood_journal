@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Digital Mood Journal</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f5f6fa;
+            padding: 40px;
+        }
+        .container {
+            max-width: 700px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        select, input, textarea, button {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+        button {
+            background: #34495e;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #2c3e50;
+        }
+        .entry-box {
+            background: #f0f0f0;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+        }
+        .entry-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        .entry-actions button {
+            width: auto;
+            margin-right: 10px;
+        }
+        .entry-actions .delete {
+            background: #c0392b;
+            color: white;
+        }
+        /* Mood filter buttons container */
+        #filter-buttons button {
+            width: auto;
+            margin-right: 10px;
+            padding: 8px 15px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>Digital Mood Journal</h2>
+
+    <!-- Mood filter buttons -->
+    <div id="filter-buttons" style="margin-bottom: 20px;">
+        <button onclick="loadEntries()">Show All</button>
+        <button onclick="filterMood('Happy')">Happy</button>
+        <button onclick="filterMood('Sad')">Sad</button>
+        <button onclick="filterMood('Calm')">Calm</button>
+        <button onclick="filterMood('Stressed')">Stressed</button>
+        <button onclick="filterMood('Angry')">Angry</button>
+        <button onclick="filterMood('Excited')">Excited</button>
+    </div>
+
+    <label>Mood</label>
+    <select id="mood">
+        <option>Happy</option>
+        <option>Sad</option>
+        <option>Calm</option>
+        <option>Stressed</option>
+        <option>Angry</option>
+        <option>Excited</option>
+    </select>
+
+    <label>Notes</label>
+    <textarea id="notes" rows="4"></textarea>
+
+    <label>Date</label>
+    <input type="date" id="date" />
+
+    <button onclick="addEntry()">Save Entry</button>
+
+    <h3>Your Journal Entries</h3>
+    <div id="entries"></div>
+</div>
+
+<script>
+const token = localStorage.getItem("token");
+
+/* ===============================
+   ADD JOURNAL ENTRY
+================================ */
+async function addEntry() {
+    const mood = document.getElementById("mood").value;
+    const notes = document.getElementById("notes").value;
+    const date = document.getElementById("date").value;
+
+    if (!mood || !notes || !date) {
+        alert("Please fill in all fields.");
+        return;
+    }
+
+    const data = { mood, notes, date };
+
+    try {
+        const res = await fetch("/journal-api/add", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
+            },
+            body: JSON.stringify(data)
+        });
+
+        if (!res.ok) {
+            const err = await res.text();
+            console.error(err);
+            alert("Failed to add entry.");
+            return;
+        }
+
+        document.getElementById("notes").value = "";
+        loadEntries();
+
+    } catch (error) {
+        console.error(error);
+        alert("Server error.");
+    }
+}
+
+/* ===============================
+   LOAD ALL ENTRIES
+================================ */
+async function loadEntries() {
+    try {
+        const res = await fetch("/journal-api/all", {
+            headers: { "Authorization": `Bearer ${token}` }
+        });
+
+        if (!res.ok) {
+            alert("Failed to load entries.");
+            return;
+        }
+
+        const entries = await res.json();
+        renderEntries(entries);
+
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+/* ===============================
+   RENDER ENTRIES (UI)
+================================ */
+function renderEntries(entries) {
+    const container = document.getElementById("entries");
+    container.innerHTML = "";
+
+    if (entries.length === 0) {
+        container.innerHTML = "<p>No journal entries found.</p>";
+        return;
+    }
+
+    entries.forEach(entry => {
+        container.innerHTML += `
+            <div class="entry-box">
+                <div class="entry-header">
+                    <span>${entry.date}</span>
+                    <span>${entry.mood}</span>
+                </div>
+                <div>${entry.notes}</div>
+                <div class="entry-actions">
+                    <button onclick="editEntry('${entry._id}')">Edit</button>
+                    <button class="delete" onclick="deleteEntry('${entry._id}')">Delete</button>
+                </div>
+            </div>
+        `;
+    });
+}
+
+/* ===============================
+   FILTER BY MOOD
+================================ */
+async function filterMood(mood) {
+    try {
+        const res = await fetch(`/journal-api/filter/mood/${mood}`, {
+            headers: { "Authorization": `Bearer ${token}` }
+        });
+
+        if (!res.ok) {
+            alert("Failed to filter entries.");
+            return;
+        }
+
+        const data = await res.json();
+        renderEntries(data.entries);
+
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+/* ===============================
+   DELETE ENTRY
+================================ */
+async function deleteEntry(id) {
+    if (!confirm("Delete this entry?")) return;
+
+    try {
+        const res = await fetch(`/journal-api/delete/${id}`, {
+            method: "DELETE",
+            headers: { "Authorization": `Bearer ${token}` }
+        });
+
+        if (!res.ok) {
+            alert("Failed to delete.");
+            return;
+        }
+
+        loadEntries();
+
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+/* ===============================
+   EDIT ENTRY
+================================ */
+async function editEntry(id) {
+    const newMood = prompt("New mood:");
+    const newNotes = prompt("Update notes:");
+    const newDate = prompt("Update date (YYYY-MM-DD):");
+
+    if (!newMood || !newNotes || !newDate) {
+        alert("All fields are required to update.");
+        return;
+    }
+
+    const updateData = { mood: newMood, notes: newNotes, date: newDate };
+
+    try {
+        const res = await fetch(`/journal-api/update/${id}`, {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
+            },
+            body: JSON.stringify(updateData)
+        });
+
+        if (!res.ok) {
+            alert("Failed to update.");
+            return;
+        }
+
+        loadEntries();
+
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+// Load all entries on page load
+loadEntries();
+</script>
+</body>
+</html>
